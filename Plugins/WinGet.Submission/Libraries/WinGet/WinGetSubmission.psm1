@@ -1027,6 +1027,8 @@ function Send-WinGetManifest {
     # Read the manifests
     $PublishedManifest = $null
     $ExactPublishedManifest = $null
+    # The raw bundle states the comments of the documents, which the manifest model does not carry.
+    $ReferenceContent = $null
     $PreserveReleaseNotesForUpdate = $false
     if (-not $PackageIsMissing) {
       $ReadPublishedVersion = if ($UseExactPublishedVersionAsReference -and $TargetVersionExists -and -not $PendingReference) {
@@ -1037,14 +1039,16 @@ function Send-WinGetManifest {
       }
       if ($HasLocalRepo) {
         $null = & $Logger "Reading existing manifests from local repo at $LocalRepoPath" 'Verbose'
-        $PublishedManifest = Read-WinGetLocalManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $ReadPublishedVersion -RootPath $LocalRepoPath | ConvertFrom-WinGetManifestYaml
+        $ReferenceContent = Read-WinGetLocalManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $ReadPublishedVersion -RootPath $LocalRepoPath
+        $PublishedManifest = $ReferenceContent | ConvertFrom-WinGetManifestYaml
         if ($TargetVersionExists -and -not $PendingReference) {
           $ExactPublishedManifest = if ($ReadPublishedVersion -ceq $NewPackageVersion) { $PublishedManifest } else {
             Read-WinGetLocalManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $NewPackageVersion -RootPath $LocalRepoPath | ConvertFrom-WinGetManifestYaml
           }
         }
       } else {
-        $PublishedManifest = Read-WinGetGitHubManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $ReadPublishedVersion -RepoOwner $OriginRepoOwner -RepoName $OriginRepoName -RepoBranch $ReferenceRevision -RootPath $RootPath | ConvertFrom-WinGetManifestYaml
+        $ReferenceContent = Read-WinGetGitHubManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $ReadPublishedVersion -RepoOwner $OriginRepoOwner -RepoName $OriginRepoName -RepoBranch $ReferenceRevision -RootPath $RootPath
+        $PublishedManifest = $ReferenceContent | ConvertFrom-WinGetManifestYaml
         if ($TargetVersionExists -and -not $PendingReference) {
           $ExactPublishedManifest = if ($ReadPublishedVersion -ceq $NewPackageVersion) { $PublishedManifest } else {
             Read-WinGetGitHubManifests -PackageIdentifier $RefPackageIdentifier -PackageVersion $NewPackageVersion -RepoOwner $OriginRepoOwner -RepoName $OriginRepoName -RepoBranch $ReferenceRevision -RootPath $RootPath | ConvertFrom-WinGetManifestYaml
@@ -1056,6 +1060,12 @@ function Send-WinGetManifest {
     # Update the manifests (always authoring with configured ManifestVersion)
     $NewManifest = New-WinGetPublicationManifest -Task $Task -Manifest $RefManifest -SkipInstallerAnalysis:$SkipInstallerAnalysis -PreserveReleaseNotes:$PreserveReleaseNotesForUpdate -Logger $Logger
     $NewManifests = $NewManifest | ConvertTo-WinGetManifestYaml
+    # A document can explain a field the package deliberately does not state, such as the reason a
+    # ReleaseNotesUrl is missing. A comment is not data, so the generated documents cannot state it,
+    # and replacing the reference documents without it deletes the explanation.
+    if ($ReferenceContent -and -not $PendingReference) {
+      $NewManifests = Copy-WinGetManifestNote -Reference $ReferenceContent -Content $NewManifests
+    }
     #endregion
 
     # Validate manifests using WinGet client
