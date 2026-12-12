@@ -2,6 +2,8 @@
 
 Use `Use-EdgeDriver` or `Use-FirefoxDriver` to run a block with a leased driver. The wrapper releases the lease even if the block throws. Return detached data; do not keep the driver or an element after the block. Live calls require a compatible installed browser and Windows driver executable. The plugin resolves `msedgedriver.exe` and `geckodriver.exe` through `EDGEWEBDRIVER` or `GECKOWEBDRIVER`, respectively, or looks for the executable on PATH.
 
+`Install-DumplingsWebDriver -Browser Edge` downloads the vendor driver that matches the installed browser into a cache outside the repository and returns the executable path. Point `EDGEWEBDRIVER` or `GECKOWEBDRIVER` at its directory; the module then resolves it as usual. Edge uses the installed browser's four-part build, while Firefox uses the newest published geckodriver release. Use `-CacheRoot` to choose the cache directory and `-Force` to reinstall.
+
 ```powershell
 $Title = Use-EdgeDriver -Headless -ScriptBlock {
   param($Driver)

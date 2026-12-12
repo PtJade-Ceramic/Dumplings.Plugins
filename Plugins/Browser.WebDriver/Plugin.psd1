@@ -6,7 +6,7 @@
   License           = 'Apache-2.0'
   PowerShellVersion = '7.4'
   Dependencies      = @('Browser.Common', 'Installer.Toolkit')
-  Modules           = @('Libraries/Browser/WebDriver.psm1')
+  Modules           = @('Libraries/Browser/WebDriver.psm1', 'Libraries/Browser/WebDriverRuntime.psm1')
   Runtime           = 'Runtime.ps1'
   Defaults          = 'Defaults.psd1'
   ConfigSchema      = 'Config.schema.json'
