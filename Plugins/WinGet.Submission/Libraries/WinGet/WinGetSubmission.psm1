@@ -947,7 +947,9 @@ function Send-WinGetManifest {
     $NewBranchName = "${NewPackageIdentifier}-${NewPackageVersion}-$(Get-Random)" -replace '[\~,\^,\:,\\,\?,\@\{,\*,\[,\s]{1,}|[.lock|/|\.]*$|^\.{1,}|\.\.', ''
     $NewCommitType = if ($Global:DumplingsPreference['NewCommitType']) { $Global:DumplingsPreference.NewCommitType }
     elseif ($PackageIsMissing -or $NewPackageIdentifier -cne $RefPackageIdentifier) { 'New package' }
-    elseif ($TargetVersionExists) { 'Update' }
+    # A version that is already in the repository is rewritten in place, so it is a metadata
+    # change and takes the commit type the authoring script uses for that.
+    elseif ($TargetVersionExists) { 'Metadata' }
     else {
       switch (([WinGetVersion]$NewPackageVersion).CompareTo([WinGetVersion]$PublishedPackageVersion)) {
         { $_ -gt 0 } { 'New version'; continue }
@@ -1054,7 +1056,19 @@ function Send-WinGetManifest {
     }
     $RefManifest = $PendingReference ? $PendingReference.Manifest : $PublishedManifest
     # Update the manifests (always authoring with configured ManifestVersion)
-    $NewManifest = New-WinGetPublicationManifest -Task $Task -Manifest $RefManifest -SkipInstallerAnalysis:$SkipInstallerAnalysis -PreserveReleaseNotes:$PreserveReleaseNotesForUpdate -Logger $Logger
+    $PublicationArguments = @{
+      Task                  = $Task
+      Manifest              = $RefManifest
+      SkipInstallerAnalysis = $SkipInstallerAnalysis
+      PreserveReleaseNotes  = $PreserveReleaseNotesForUpdate
+      Logger                = $Logger
+    }
+    # A version that is already published keeps the schema it was authored with. Only a version that
+    # does not exist yet is authored with the current default.
+    if ($ExactPublishedManifest -and -not [string]::IsNullOrWhiteSpace([string]$ExactPublishedManifest.ManifestVersion)) {
+      $PublicationArguments.ManifestVersion = [string]$ExactPublishedManifest.ManifestVersion
+    }
+    $NewManifest = New-WinGetPublicationManifest @PublicationArguments
     $NewManifests = $NewManifest | ConvertTo-WinGetManifestYaml
     #endregion
 

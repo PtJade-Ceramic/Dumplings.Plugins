@@ -647,6 +647,31 @@ Describe 'Send-WinGetManifest comparison failure policy' -Tag Unit {
     $Script:SubmissionTask.Logs.Where({ $_.Level -eq 'Warning' }).Message | Should -BeLike '*Normal replacement submission will continue*PR files temporarily unavailable*'
   }
 
+  It 'uses the metadata commit type and preserves the published schema for an exact version' {
+    Mock Get-WinGetGitHubPackageVersion -ModuleName WinGetSubmission { @('1.0', '2.0') }
+    Mock ConvertFrom-WinGetManifestYaml -ModuleName WinGetSubmission {
+      [ordered]@{ ManifestVersion = '1.12.0'; Installers = @(); DefaultLocalization = [ordered]@{}; Localizations = @() }
+    }
+    Mock New-WinGetPublicationManifest -ModuleName WinGetSubmission {
+      $Script:PublicationManifestVersion = $ManifestVersion
+      [ordered]@{ Installers = @() }
+    }
+    Mock Add-WinGetGitHubManifests -ModuleName WinGetSubmission {
+      $Script:CommitMessage = $CommitMessage
+      'b' * 40
+    }
+    Mock New-WinGetGitHubPullRequest -ModuleName WinGetSubmission {
+      $Script:CreatedTitle = $Title
+      @{ number = 43; title = $Title; html_url = 'https://example.test/pr/43' }
+    }
+
+    Send-WinGetManifest -Task $Script:SubmissionTask -Logger $Script:SubmissionLogger
+
+    $Script:PublicationManifestVersion | Should -Be '1.12.0'
+    $Script:CommitMessage | Should -BeLike 'Metadata: Vendor.Package version 2.0*'
+    $Script:CreatedTitle | Should -BeLike 'Metadata: Vendor.Package version 2.0*'
+  }
+
   It 'still throws a PR creation failure and leaves existing PRs open' {
     Mock Get-WinGetGitHubComparison -ModuleName WinGetSubmission { throw 'comparison failed' }
     Mock Find-WinGetGitHubPullRequest -ModuleName WinGetSubmission { @{ items = @($Script:ExistingPullRequest) } }
