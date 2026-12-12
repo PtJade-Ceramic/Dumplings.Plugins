@@ -1059,7 +1059,12 @@ function Send-WinGetManifest {
     $RefManifest = $PendingReference ? $PendingReference.Manifest : $PublishedManifest
     # Update the manifests (always authoring with configured ManifestVersion)
     $NewManifest = New-WinGetPublicationManifest -Task $Task -Manifest $RefManifest -SkipInstallerAnalysis:$SkipInstallerAnalysis -PreserveReleaseNotes:$PreserveReleaseNotesForUpdate -Logger $Logger
-    $NewManifests = $NewManifest | ConvertTo-WinGetManifestYaml
+    # A locale document states the pages a reader follows, and one of them can sit on a help centre
+    # that refuses automated requests, which fails winget-pkgs URL validation. The link is the only
+    # statement of where the notes or the documentation live, so it is kept as a comment rather than
+    # dropped, and the reference comments are carried over after that so a field that is already
+    # commented is not commented twice.
+    $NewManifests = Set-WinGetManifestUrlComment -Content ($NewManifest | ConvertTo-WinGetManifestYaml)
     # A document can explain a field the package deliberately does not state, such as the reason a
     # ReleaseNotesUrl is missing. A comment is not data, so the generated documents cannot state it,
     # and replacing the reference documents without it deletes the explanation.
