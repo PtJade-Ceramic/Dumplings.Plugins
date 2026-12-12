@@ -647,6 +647,16 @@ Describe 'Send-WinGetManifest comparison failure policy' -Tag Unit {
     $Script:SubmissionTask.Logs.Where({ $_.Level -eq 'Warning' }).Message | Should -BeLike '*Normal replacement submission will continue*PR files temporarily unavailable*'
   }
 
+  It 'keeps a help-centre link as a comment instead of failing URL validation' {
+    # The generated bundle is handed to the step that writes a help-centre link as a comment, so the
+    # submission never uploads a URL its validation rejects and never loses the link either.
+    Mock Set-WinGetManifestUrlComment -ModuleName WinGetSubmission { @{ Version = 'candidate manifest'; Locale = @{} } }
+
+    Send-WinGetManifest -Task $Script:SubmissionTask -Logger $Script:SubmissionLogger
+
+    Should -Invoke Set-WinGetManifestUrlComment -ModuleName WinGetSubmission -Times 1 -Exactly
+  }
+
   It 'still throws a PR creation failure and leaves existing PRs open' {
     Mock Get-WinGetGitHubComparison -ModuleName WinGetSubmission { throw 'comparison failed' }
     Mock Find-WinGetGitHubPullRequest -ModuleName WinGetSubmission { @{ items = @($Script:ExistingPullRequest) } }
